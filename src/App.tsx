@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, AudioLines, ChevronDown, CircleAlert, Clock3, Copy, Download, Gauge, Mic,
+import { Activity, AudioLines, ChevronDown, CircleAlert, Clock3, Copy, Download, Gauge, Mic, Play,
   Moon, Settings2, Square, Sun, Timer, Trash2, Type, X, Zap } from 'lucide-react';
 import { providers } from './provider';
 import type { Language, Runtime } from './provider';
@@ -13,6 +13,7 @@ import { comparisonProvider, getLiveModel, liveModels } from './liveCompare';
 import type { LiveModelId, LivePair } from './liveCompare';
 import type { evaluateTranscript } from './accuracy';
 
+const demo = import.meta.env.MODE === 'portfolio' || new URLSearchParams(location.search).get('demo') === '1';
 const labels = { 'id-ID': 'Indonesian', 'en-US': 'English', auto: 'Auto detect' } as const;
 const manualLanguages: readonly Language[] = ['id-ID', 'en-US'];
 const isLanguage = (value: unknown): value is Language => value === 'id-ID' || value === 'en-US' || value === 'auto';
@@ -25,13 +26,13 @@ const errorRate = new Intl.NumberFormat('en', { style: 'percent', maximumFractio
 type Quality = NonNullable<ReturnType<typeof evaluateTranscript>>;
 
 export function App() {
-  const lab = useLab();
+  const lab = useLab(demo);
   const [runtimes, setRuntimes] = useState<Record<string, Runtime | undefined>>({});
   const [providerId, setProvider] = useState('browser');
   const [preferredLanguage, setLanguage] = useState<Language>('id-ID');
   const [device, setDevice] = useState('');
   const [settings, setSettings] = useState(() => window.matchMedia('(min-width: 1000px)').matches);
-  const [mode, setMode] = useState<'stream' | 'live' | 'saved'>('stream');
+  const [mode, setMode] = useState<'stream' | 'live' | 'saved'>(demo ? 'live' : 'stream');
   const [livePair, setLivePair] = useState<LivePair>(['adapter-a', 'adapter-b']);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try { return localStorage.getItem('live-stt-theme') === 'dark' ? 'dark' : 'light'; }
@@ -58,7 +59,7 @@ export function App() {
   const runtime = runtimes[provider.id];
   const isAvailable = (candidate: typeof provider) => candidate.available() && (!candidate.healthPath || Boolean(runtimes[candidate.id]));
   const available = isAvailable(provider);
-  const liveModelReady = (id: LiveModelId) => Boolean(runtimes[id]);
+  const liveModelReady = (id: LiveModelId) => demo || Boolean(runtimes[id]);
   const livePairReady = livePair[0] !== livePair[1] && livePair.every(liveModelReady);
   const content = lab.captions.length > 0 || Boolean(lab.interim);
   const finalTranscript = lab.captions.map(segment => segment.text).join('\n');
@@ -67,7 +68,7 @@ export function App() {
     ? evaluation.quality : undefined;
   const words = lab.captions.reduce((sum, line) => sum + line.text.trim().split(/\s+/u).length, 0);
   const wpm = lab.elapsedAll >= 1000 && words > 0 ? String(Math.round(words * 60_000 / lab.elapsedAll)) : 'N/A';
-  const microphoneOffline = !lab.active && (!(mode === 'live' ? livePairReady : available) || !supportedLanguages.length);
+  const microphoneOffline = !demo && !lab.active && (!(mode === 'live' ? livePairReady : available) || !supportedLanguages.length);
   const status = lab.phase !== 'Idle' ? lab.phase : lab.active ? 'Connecting' : 'Mic off';
 
   function selectLiveModel(side: 0 | 1, id: LiveModelId) {
@@ -121,6 +122,7 @@ export function App() {
   }
 
   useEffect(() => {
+    if (demo) return;
     const controller = new AbortController();
     const refresh = async () => {
       const entries = await Promise.all(providers.map(async ({ id, healthPath }): Promise<[string, Runtime | undefined]> => {
@@ -203,7 +205,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className={demo ? 'min-h-screen portfolio-demo' : 'min-h-screen'}>
       <header className="topbar">
         <div className="top-inner flex items-center justify-between">
           <a href="#studio" className="brand flex items-center gap-3">
@@ -212,11 +214,11 @@ export function App() {
           </a>
           <nav className="studio-nav" aria-label="Studio navigation">
             <a href="#studio">Studio</a>
-            <a href="#accuracy" onClick={() => { if (accuracyPanel.current) accuracyPanel.current.open = true; }}>Accuracy</a>
+            {!demo && <a href="#accuracy" onClick={() => { if (accuracyPanel.current) accuracyPanel.current.open = true; }}>Accuracy</a>}
             <a href="#benchmark-title">Benchmark</a>
           </nav>
           <div className="header-actions flex items-center">
-            {mode === 'live' ? (
+            {mode === 'live' || demo ? (
               <span className="live-pair-label">{livePair.map(id => getLiveModel(id).label).join(' + ')}</span>
             ) : <div className="select-wrap model-select">
               <select aria-label="STT model" value={provider.id} disabled={lab.active}
@@ -232,10 +234,10 @@ export function App() {
               onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
               {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
             </button>
-            <button className="icon-button settings-trigger" aria-label={settings ? 'Close settings' : 'Open settings'}
+            {!demo && <button className="icon-button settings-trigger" aria-label={settings ? 'Close settings' : 'Open settings'}
               aria-expanded={settings} aria-controls="settings-panel" onClick={() => setSettings(!settings)}>
               {settings ? <X size={18} /> : <Settings2 size={18} />}
-            </button>
+            </button>}
           </div>
         </div>
       </header>
@@ -244,7 +246,8 @@ export function App() {
         <div className="intro">
           <div>
             <h1>Live transcription</h1>
-            <p>Capture speech, score accuracy, and compare STT models.</p>
+            <p>{demo ? 'Portfolio demo · Sample captions and simulated timings. No microphone required.'
+              : 'Capture speech, score accuracy, and compare STT models.'}</p>
           </div>
           <span className="connection flex items-center gap-2" data-state={lab.connection} role="status">
             <span className="dot" />{lab.connection}
@@ -265,7 +268,7 @@ export function App() {
               <div className="studio-header flex items-center justify-between">
                 <div className="flex items-center gap-3 transcript-heading">
                   <h2 id="transcript-title">Transcript</h2>
-                  <span className="language">{labels[language]}</span>
+                  <span className="language">{demo ? 'EN + ID sample' : labels[language]}</span>
                 </div>
                 <div className="transcript-tools flex items-center" hidden={mode !== 'stream'}>
                   <button className="tool-button" onClick={() => void copy()} disabled={!content} aria-label="Copy transcript">
@@ -291,8 +294,8 @@ export function App() {
               </div>
               <div className="studio-mode">
                 <div className="mode-selector" role="group" aria-label="Studio mode">
-                  <button type="button" aria-pressed={mode === 'stream'} disabled={lab.active && mode !== 'stream'}
-                    onClick={() => setMode('stream')}>Single Stream</button>
+                  {!demo && <button type="button" aria-pressed={mode === 'stream'} disabled={lab.active && mode !== 'stream'}
+                    onClick={() => setMode('stream')}>Single Stream</button>}
                   <button type="button" aria-pressed={mode === 'live'} disabled={lab.active && mode !== 'live'}
                     onClick={() => { setExportOpen(false); setMode('live'); }}>Live A/B</button>
                   <button type="button" aria-pressed={mode === 'saved'} disabled={lab.active}
@@ -316,34 +319,37 @@ export function App() {
               </div>
               {mode === 'saved' && <Comparison />}
               {mode === 'live' && <LiveComparisonPanel
-                results={lab.comparison} active={lab.active} pair={livePair}
+                results={lab.comparison} active={lab.active} pair={livePair} demo={demo}
                 options={liveModels.map(model => ({
                   id: model.id, label: model.label, ready: liveModelReady(model.id), device: runtimes[model.id]?.device,
                 }))}
                 onSelect={selectLiveModel} onSwap={() => { if (!lab.active) setLivePair([livePair[1], livePair[0]]); }}
               />}
 
-              <div className="capture">
+              {(!demo || mode === 'live') && <div className="capture">
                 <button className="mic-button" data-active={lab.active} disabled={microphoneOffline || lab.phase === 'Stopping'}
                   onClick={() => {
                     if (lab.active) lab.stop();
+                    else if (demo) lab.startDemo(livePair);
                     else if (mode === 'live') {
                       if (livePairReady) void lab.start(comparisonProvider(livePair), language, device);
                     }
                     else { setMode('stream'); void lab.start(provider, language, device, runtime); }
                   }}>
-                  {lab.active ? <Square size={17} fill="currentColor" /> : <Mic size={19} />}
-                  {lab.phase === 'Stopping' ? 'Finishing…' : lab.active ? 'Stop mic' : 'Start mic'}
+                  {lab.active ? <Square size={17} fill="currentColor" /> : demo ? <Play size={19} /> : <Mic size={19} />}
+                  {lab.phase === 'Stopping' ? 'Finishing…' : demo ? (lab.active ? 'Stop demo' : 'Play sample')
+                    : lab.active ? 'Stop mic' : 'Start mic'}
                 </button>
                 <div className="signal">
-                  <span className="signal-caption">Microphone signal</span>
-                  <Waveform analyser={lab.analyser} />
+                  <span className="signal-caption">{demo ? 'Sample playback' : 'Microphone signal'}</span>
+                  {demo ? <progress className="demo-progress" aria-label="Sample playback progress" max={5000} value={Math.min(lab.elapsed, 5000)} />
+                    : <Waveform analyser={lab.analyser} />}
                   <span className="signal-label flex items-center gap-2" role="status" data-active={lab.active} data-phase={lab.phase}>
-                    <span className="dot" />{status}
+                    <span className="dot" />{demo ? (lab.active ? 'Playing' : 'Ready') : status}
                   </span>
                 </div>
                 <span className="capture-time"><Clock3 size={15} aria-hidden="true" />{clock(lab.elapsed)}</span>
-              </div>
+              </div>}
             </section>
 
             <section className="performance" aria-labelledby="perf-title" hidden={mode === 'live'}>
@@ -358,7 +364,7 @@ export function App() {
               </dl>
             </section>
           </div>
-          <aside className="studio-rail" aria-label="Studio inspector and accuracy">
+          {!demo && <aside className="studio-rail" aria-label="Studio inspector and accuracy">
             <section id="settings-panel" className="settings-panel" hidden={!settings} aria-labelledby="settings-title">
               <h2 id="settings-title">Session settings</h2>
               <div className="settings-grid">
@@ -415,14 +421,14 @@ export function App() {
                 </dl>
               </div>
             </details>
-          </aside>
+          </aside>}
         </div>
 
-        <Benchmark />
+        <Benchmark demo={demo} />
 
         <footer className="footer flex items-start gap-2">
           <Mic size={14} aria-hidden="true" />
-          <span>{mode === 'live' ? 'Both STT adapters receive the same microphone stream.'
+          <span>{demo ? 'The example runs entirely in this browser.' : mode === 'live' ? 'Both STT adapters receive the same microphone stream.'
             : provider.healthPath ? 'Audio is sent to the selected STT adapter.'
               : 'Audio may be processed by your browser’s speech service.'}</span>
         </footer>

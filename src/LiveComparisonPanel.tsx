@@ -8,13 +8,14 @@ const ms = (value?: number) => value === undefined ? 'N/A' : Math.round(value) +
 
 type ModelOption = { id: LiveModelId; label: string; ready: boolean; device?: 'GPU' | 'CPU' };
 
-export function LiveComparisonPanel({ results, active, pair, options, onSelect, onSwap }: {
+export function LiveComparisonPanel({ results, active, pair, options, onSelect, onSwap, demo = false }: {
   results: LiveComparison;
   active: boolean;
   pair: LivePair;
   options: ModelOption[];
   onSelect: (side: 0 | 1, id: LiveModelId) => void;
   onSwap: () => void;
+  demo?: boolean;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -37,7 +38,7 @@ export function LiveComparisonPanel({ results, active, pair, options, onSelect, 
               <select value={pair[side]} disabled={active} onChange={event => onSelect(side, event.target.value as LiveModelId)}>
                 {options.map(model => (
                   <option key={model.id} value={model.id} disabled={!model.ready || model.id === pair[1 - side]}>
-                    {model.label}{model.ready ? ' · ' + model.device : ' · Offline'}
+                    {model.label}{demo ? ' · Mock' : model.ready ? ' · ' + model.device : ' · Offline'}
                   </option>
                 ))}
               </select>
@@ -65,7 +66,8 @@ export function LiveComparisonPanel({ results, active, pair, options, onSelect, 
           pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 28;
         }}>
         {!ids.length && !tracks.some(model => model.view?.interim) &&
-          <p className="compare-placeholder">{active ? 'Waiting for both models to transcribe.' : 'Start mic to compare both models on the same audio.'}</p>}
+          <p className="compare-placeholder">{active ? 'Waiting for both adapters.'
+            : demo ? 'Play the sample to compare two mock adapters.' : 'Start mic to compare both models on the same audio.'}</p>}
         {ids.map(id => {
           const a = results[left.id]?.segments.find(segment => segment.id === id);
           const b = results[right.id]?.segments.find(segment => segment.id === id);
@@ -90,7 +92,8 @@ export function LiveComparisonPanel({ results, active, pair, options, onSelect, 
           </div>
         )}
       </div>
-      <p className="comparison-note">Both models receive the same audio. Differences are highlighted once both finals arrive. Latency is measured while both models run.</p>
+      <p className="comparison-note">{demo ? 'Both mock adapters use the same sample script. All timings are simulated.'
+        : 'Both models receive the same audio. Differences are highlighted once both finals arrive. Latency is measured while both models run.'}</p>
       {!active && ids.length > 0 && (
         <section className="live-session-review" aria-label="Live A/B session results">
           <h3>Final conversation</h3>

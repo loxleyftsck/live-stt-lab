@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Caption, Connection, Language, Phase, ProviderSession, Runtime, SttProvider, Timing } from './provider';
-import type { LiveComparison } from './liveCompare';
+import type { LiveComparison, LivePair } from './liveCompare';
+import { startMockComparison } from './mockCompare';
 
 const emptyTiming: Timing = { first: null, final: null, average: null };
 
@@ -13,7 +14,7 @@ function micError(error: unknown) {
   return error instanceof Error ? error.message : 'The microphone could not be opened.';
 }
 
-export function useLab() {
+export function useLab(mock = false) {
   const [connection, setConnection] = useState<Connection>('Disconnected');
   const [phase, setPhase] = useState<Phase>('Idle');
   const [captions, setCaptions] = useState<Caption[]>([]);
@@ -117,6 +118,17 @@ export function useLab() {
     }
   }
 
+  function startDemo(pair: LivePair) {
+    if (active || resources.current.session) return;
+    setComparison({});
+    setElapsed(0);
+    setError('');
+    setConnection('Connected');
+    setPhase('Processing');
+    clock.current = performance.now();
+    resources.current.session = startMockComparison(pair, setComparison, finish);
+  }
+
   function stop() {
     if (stopping.current) return;
     const session = resources.current.session;
@@ -149,14 +161,14 @@ export function useLab() {
 
   useEffect(() => {
     const media = navigator.mediaDevices;
-    if (!media) return;
+    if (mock || !media) return;
     let live = true;
     const refresh = () => void media.enumerateDevices()
       .then(list => { if (live) setDevices(list.filter(x => x.kind === 'audioinput')); }).catch(() => {});
     refresh();
     media.addEventListener('devicechange', refresh);
     return () => { live = false; media.removeEventListener('devicechange', refresh); };
-  }, []);
+  }, [mock]);
 
   useEffect(() => {
     const release = () => { generation.current++; stopping.current = false; disposeCapture(); };
@@ -177,5 +189,5 @@ export function useLab() {
   }, [active]);
 
   return { active, connection, phase, captions, interim, timing, comparison, elapsed, elapsedAll, error, analyser,
-    devices, start, stop, clear, clearComparison: () => setComparison({}) };
+    devices, start, startDemo, stop, clear, clearComparison: () => setComparison({}) };
 }

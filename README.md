@@ -2,6 +2,10 @@
 
 A browser workbench for comparing live speech-to-text systems. Live A/B sends one microphone stream to two adapters so you can see where their captions differ and how quickly each returns text.
 
+[Open the portfolio demo](https://live-stt-lab-demo.loxley-capit-7259.chatgpt.site) · [Watch the 23-second trailer](docs/live-stt-lab-trailer.mp4)
+
+The hosted demo currently requires Site owner access. Select **Play sample** to try the two browser-local mock adapters with example captions and simulated timings. Playback needs no microphone permission and opens no STT connections.
+
 ![Live A/B showing per-adapter latency, final captions, and the highlighted difference between desk and deck](docs/screenshots/live-ab.png)
 
 *UI walkthrough with local mock adapters and sample captions. The latency values illustrate the interface.*
@@ -28,6 +32,8 @@ npm run dev
 Open the localhost URL printed by Vite. **Saved A/B** works with pasted text right away. **Single Stream** can use Web Speech in a supported browser. For microphone access, open the app on localhost or HTTPS.
 
 Run `npm run build` to create the static bundle in `dist/`. Use `npm run preview` to check that build locally.
+
+To open the mock demo during development, append `?demo=1` to the local URL. Run `npm run build:demo` to build the static portfolio version with demo mode enabled by default.
 
 ### Try Saved A/B
 

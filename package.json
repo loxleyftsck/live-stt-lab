@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host localhost",
     "build": "tsc -p tsconfig.json && vite build",
+    "build:demo": "tsc -p tsconfig.json && vite build --mode portfolio",
     "preview": "vite preview --host localhost"
   },
   "dependencies": {
