@@ -1,27 +1,79 @@
 # Live STT Lab
 
-A browser workbench for live captions, side-by-side speech recognition, and transcript accuracy checks. Built with React, TypeScript, Vite, and the Web Audio API.
+A browser workbench for comparing live speech-to-text systems. Live A/B sends one microphone stream to two adapters so you can see where their captions differ and how quickly each returns text.
 
-## Run locally
+![Live A/B showing per-adapter latency, final captions, and the highlighted difference between desk and deck](docs/screenshots/live-ab.png)
+
+*UI walkthrough with local mock adapters and sample captions. The latency values illustrate the interface.*
+
+## What you can do
+
+| Mode | Workflow |
+| --- | --- |
+| **Single Stream** | Capture a transcript with Browser Web Speech or a connected adapter. Review interim and final captions, then export the transcript as TXT or JSON. |
+| **Live A/B** | Send identical audio frames to two adapters. Compare captions, word differences, and first-caption and finalization latency. |
+| **Saved A/B** | Paste two transcripts to highlight differences. Add a reference transcript to calculate word error rate (WER) and character error rate (CER) in the browser. |
+
+## Quick start
+
+Use Node.js **20.19+ on the 20.x branch**, or **22.12+**.
 
 ```sh
+git clone https://github.com/loxleyftsck/live-stt-lab.git
+cd live-stt-lab
 npm ci
 npm run dev
 ```
 
-Open the localhost URL printed by Vite. Use a browser that supports Web Speech for **Single Stream** without an adapter. **Saved A/B** works offline in the browser. Paste two transcripts to compare their words and add a corrected reference to score word and character error rates.
+Open the localhost URL printed by Vite. **Saved A/B** works with pasted text right away. **Single Stream** can use Web Speech in a supported browser. For microphone access, open the app on localhost or HTTPS.
 
-Run `npm run build` for a static production bundle. Microphone capture requires localhost or HTTPS.
+Run `npm run build` to create the static bundle in `dist/`. Use `npm run preview` to check that build locally.
 
-## Connect Live A/B
+### Try Saved A/B
 
-The browser captures one microphone stream and sends the same frames to both adapters. It shows interim captions, final transcripts, word differences, and latency per adapter. To enable the optional Vite proxy, set `STT_ADAPTER_A_URL` and `STT_ADAPTER_B_URL` in your local environment. Each target must serve its matching path, `/api/adapter-a` or `/api/adapter-b`. For production, route both paths through the same origin as the app.
+Paste **The blue notebook is on the desk.** as the reference and Model A transcript. For Model B, replace **desk** with **deck**, then select **Compare transcripts**.
 
-| Request | Contract |
-|---|---|
-| `GET /api/adapter-a/health` | Return JSON with `ready: true` and `device: "cpu"` or `"cuda"`. Optional fields include `precision`, `hostname`, and `languages` with supported modes such as `["id-ID", "en-US", "auto"]`. Omit `languages` for the default manual modes. |
-| `WS /api/adapter-a/stream` | Accept an initial JSON message such as `{"language":"id-ID"}` and reply `{"type":"ready"}`. Receive binary mono 16 kHz PCM16 little-endian frames of 1,280 samples. |
-| Caption events | Send `speech_start`, `speech_end`, `interim`, and `final` JSON events with a positive integer `segment`. Caption events include `text` and may include a detected `language`. |
-| Stop and errors | On `{"type":"stop"}`, flush final captions and send `{"type":"done"}`. Send `{"type":"error","message":"…"}` on failure. |
+![Saved A/B showing pasted example transcripts with WER and CER scores](docs/screenshots/saved-ab.png)
 
-Adapter B uses the same contract under `/api/adapter-b`. Use consistent segmentation across adapters for aligned word differences and comparable latencies. The live timings are based on the speech boundary and caption events received by the browser, so they include delivery delays.
+*The screenshot adds a second sample sentence. The scores are calculated from the example text.*
+
+## How Live A/B works
+
+```mermaid
+flowchart LR
+    Mic[One microphone] --> Capture[AudioWorklet]
+    Capture -->|Same PCM frames| A[Adapter A]
+    Capture -->|Same PCM frames| B[Adapter B]
+    A -->|Caption events| Compare[Live comparison]
+    B -->|Caption events| Compare
+    Compare --> Review[Final transcripts and word differences]
+```
+
+1. Select **Live A/B**, choose **Model A** and **Model B**, and pick a language supported by both adapters.
+2. Click **Start mic**. After both adapters are ready, the AudioWorklet sends the same mono 16 kHz PCM16 frames over both WebSockets.
+3. Watch interim captions and segment-level differences. The UI measures when the browser receives the first caption and the final result relative to speech events, including delivery delays.
+4. Click **Stop mic** to release the microphone. The app waits for both adapters to finish and keeps the final conversation and word differences on screen.
+
+### Connect your own adapters
+
+For local development, add the following to an ignored `.env.local` file. The example URLs represent two adapters you run separately.
+
+```dotenv
+STT_ADAPTER_A_URL=http://127.0.0.1:9001
+STT_ADAPTER_B_URL=http://127.0.0.1:9002
+```
+
+The Vite proxy forwards requests to the matching target without changing the path. For a static deployment, route both API paths through the app's origin.
+
+| Endpoint or event | Adapter contract |
+| --- | --- |
+| `GET /api/adapter-a/health` | Return `{"ready":true,"device":"cpu"}` or use `"cuda"` for a GPU. Optionally return `precision`, `hostname`, and `languages` such as `["id-ID","en-US","auto"]`. |
+| `WS /api/adapter-a/stream` | Receive a language message such as `{"language":"en-US"}` and reply `{"type":"ready"}`. Then receive binary, little-endian PCM16 frames of 1,280 samples. |
+| Caption events | Send `speech_start`, `speech_end`, `interim`, and `final` events with a positive integer `segment`. Interim and final events carry `text` and may include a detected `language`. |
+| Stop and errors | On `{"type":"stop"}`, flush final captions and send `{"type":"done"}`. For a failure, send `{"type":"error","message":"…"}`. |
+
+Adapter B uses the same contract under `/api/adapter-b`. Use consistent segment IDs and boundaries so the two columns align.
+
+## Stack
+
+**React · TypeScript · Vite · Tailwind CSS · Web Audio API · WebSockets**
