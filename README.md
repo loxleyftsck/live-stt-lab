@@ -2,9 +2,9 @@
 
 A browser workbench for comparing live speech-to-text systems. Live A/B sends one microphone stream to two adapters so you can see where their captions differ and how quickly each returns text.
 
-[Open the portfolio demo](https://live-stt-lab-demo.loxley-capit-7259.chatgpt.site) · [Watch the 23-second trailer](docs/live-stt-lab-trailer.mp4)
+[Open the portfolio demo](https://live-stt-lab-demo.loxley-capit-7259.chatgpt.site/?demo=1) · [Watch the 23-second trailer](docs/live-stt-lab-trailer.mp4)
 
-The hosted demo currently requires Site owner access. Select **Play sample** to try the two browser-local mock adapters with example captions and simulated timings. Playback needs no microphone permission and opens no STT connections.
+Anyone with the demo link can try Live A/B without signing in. Select **Play sample** to try the two browser-local mock adapters with example captions and simulated timings. Playback needs no microphone permission and opens no STT connections.
 
 ![Live A/B showing per-adapter latency, final captions, and the highlighted difference between desk and deck](docs/screenshots/live-ab.png)
 
