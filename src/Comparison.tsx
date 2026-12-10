@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { evaluateTranscript, transcriptTokens } from './accuracy';
+import { countPhrase, evaluateTranscript, transcriptTokens } from './accuracy';
 
 const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
 
@@ -51,12 +51,13 @@ export function Comparison() {
   const [reference, setReference] = useState('');
   const [left, setLeft] = useState('');
   const [right, setRight] = useState('');
-  const [result, setResult] = useState<{ reference: string; left: string; right: string }>();
+  const [term, setTerm] = useState('');
+  const [result, setResult] = useState<{ reference: string; left: string; right: string; term: string }>();
 
   return (
     <form className="comparison" onSubmit={event => {
       event.preventDefault();
-      setResult({ reference, left, right });
+      setResult({ reference, left, right, term });
     }}>
       <div className="comparison-inputs">
         <label>Reference transcript (optional)
@@ -69,11 +70,17 @@ export function Comparison() {
           <textarea value={right} onChange={event => setRight(event.target.value)} maxLength={3000} required />
         </label>
       </div>
+      <label>Word or phrase to check (optional)
+        <input value={term} maxLength={120} onChange={event => setTerm(event.target.value)} />
+      </label>
       <button type="submit" className="tool-button">Compare transcripts</button>
       {result && <div className="comparison-results" aria-live="polite">
         {[{ label: 'Model A', text: result.left, other: result.right },
           { label: 'Model B', text: result.right, other: result.left }].map(({ label, text, other }) => {
           const score = evaluateTranscript(result.reference, text);
+          const phrase = transcriptTokens(result.term);
+          const expected = countPhrase(transcriptTokens(result.reference), phrase);
+          const observed = countPhrase(transcriptTokens(text), phrase);
           return <article className="comparison-result" key={label}>
             <h3>{label}</h3>
             <p><HighlightedCaption text={text} reference={result.reference || other} /></p>
@@ -81,6 +88,10 @@ export function Comparison() {
               <div><dt>WER</dt><dd>{percent.format(score.word.rate)}</dd></div>
               <div><dt>CER</dt><dd>{percent.format(score.character.rate)}</dd></div>
             </dl>}
+            {score && phrase.length > 0 && <p>
+              “{result.term}” occurrences: {observed} in caption, {expected} in reference
+              {' · '}{Math.max(0, expected - observed)} missing · {Math.max(0, observed - expected)} extra
+            </p>}
           </article>;
         })}
       </div>}

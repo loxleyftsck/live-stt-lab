@@ -60,6 +60,10 @@ flowchart LR
 3. Watch interim captions and segment-level differences. The UI measures when the browser receives the first caption and the final result relative to speech events, including delivery delays.
 4. Click **Stop mic** to release the microphone. The app waits for both adapters to finish and keeps the final conversation and word differences on screen.
 
+After a Live A/B session, **Segment latency** shows the median (P50), nearest-rank P90, and number of measured segments per adapter for first captions and finalization. Missing timings are excluded. Sample playback uses simulated timings.
+
+In **Saved A/B**, enter a reference and an optional word or phrase to compare occurrence counts. Each model shows missing and extra occurrences relative to the reference, using the same case and punctuation normalization as WER. Counts compare totals within each transcript.
+
 ### Connect your own adapters
 
 For local development, add the following to an ignored `.env.local` file. The example URLs represent two adapters you run separately.

@@ -4,6 +4,27 @@ export function transcriptTokens(text: string): string[] {
   return text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}\p{M}]+/gu) ?? [];
 }
 
+export function countPhrase(tokens: string[], phrase: string[]): number {
+  if (!phrase.length) return 0;
+  let count = 0;
+  for (let i = 0; i <= tokens.length - phrase.length; i++) {
+    if (phrase.every((word, index) => tokens[i + index] === word)) count++;
+  }
+  return count;
+}
+
+export function latencyPercentiles(values: (number | undefined)[]) {
+  const sorted = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0)
+    .sort((a, b) => a - b);
+  const n = sorted.length;
+  if (!n) return undefined;
+  return {
+    count: n,
+    p50: Math.round((sorted[Math.floor((n - 1) / 2)] + sorted[Math.floor(n / 2)]) / 2),
+    p90: sorted[Math.ceil(n * 0.9) - 1],
+  };
+}
+
 type Edits = { substitutions: number; deletions: number; insertions: number };
 
 function align(reference: string[], hypothesis: string[]): Edits {

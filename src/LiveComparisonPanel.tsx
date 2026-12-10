@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ArrowLeftRight, ChevronDown } from 'lucide-react';
+import { latencyPercentiles } from './accuracy';
 import { HighlightedCaption, wordDifferences } from './Comparison';
 import { getLiveModel } from './liveCompare';
 import type { LiveComparison, LiveModelId, LivePair } from './liveCompare';
@@ -96,6 +97,18 @@ export function LiveComparisonPanel({ results, active, pair, options, onSelect, 
         : 'Both models receive the same audio. Differences are highlighted once both finals arrive. Latency is measured while both models run.'}</p>
       {!active && ids.length > 0 && (
         <section className="live-session-review" aria-label="Live A/B session results">
+          <h3>Segment latency</h3>
+          <div className="live-compare-grid">
+            {tracks.map(model => <article key={model.id}>
+              <h4>{model.label}</h4>
+              {(['firstMs', 'finalMs'] as const).map(metric => {
+                const summary = latencyPercentiles((model.view?.segments ?? []).map(segment => segment[metric]));
+                return <p key={metric}>{metric === 'firstMs' ? 'First caption' : 'Finalization'} · {summary
+                  ? `P50 ${ms(summary.p50)} · P90 ${ms(summary.p90)} (n = ${summary.count})`
+                  : 'No measured segments'}</p>;
+              })}
+            </article>)}
+          </div>
           <h3>Final conversation</h3>
           <div className="live-compare-grid">
             {tracks.map(model => (
